@@ -1,5 +1,7 @@
 import { PermissionsService } from '@ministryofjustice/hmpps-prison-permissions-lib'
 import { createDprServices } from '@ministryofjustice/hmpps-digital-prison-reporting-frontend'
+import { AuditServiceFactory } from '@ministryofjustice/hmpps-audit-client'
+import logger from '../../logger'
 import config from '../config'
 import { dataAccess } from '../data'
 import UserService from './userService'
@@ -43,6 +45,8 @@ export const services = () => {
   const offenceInfoDecorator = new OffenceInfoDecorator()
 
   const userService = new UserService(hmppsAuthClient, welcomeClientBuilder)
+  // reads AUDIT_ENABLED, AUDIT_SQS_REGION, AUDIT_SQS_QUEUE_URL and AUDIT_SERVICE_NAME
+  const auditService = AuditServiceFactory.configureFromEnv(logger)
   const notificationService = new NotificationService(notifyClient)
   const expectedArrivalsService = new ExpectedArrivalsService(
     hmppsAuthClient,
@@ -67,6 +71,7 @@ export const services = () => {
     hmppsAuthClient,
     prisonPermissionsService,
     userService,
+    auditService,
     notificationService,
     expectedArrivalsService,
     temporaryAbsencesService,
