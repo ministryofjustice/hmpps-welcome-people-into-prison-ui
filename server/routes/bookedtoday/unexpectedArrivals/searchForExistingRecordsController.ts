@@ -2,6 +2,7 @@ import type { RequestHandler, Response, Request } from 'express'
 import type { ExpectedArrivalsService } from '../../../services'
 import sanitiseSearchCriteria from '../../../services/sanitiseSearch'
 import { State } from '../arrivals/state'
+import { addActionAuditDetails } from '../../../middleware/auditAction'
 
 type FlashErrors = [{ text: string; href: string }]
 
@@ -35,6 +36,14 @@ export default class SearchForExistingRecordsController {
       const searchData = sanitiseSearchCriteria(req.body)
 
       const potentialMatches = await this.expectedArrivalsService.getMatchingRecords(searchData)
+      addActionAuditDetails(res, {
+        details: {
+          results: {
+            resultCount: potentialMatches.length,
+            returnedSubjectIds: potentialMatches.map(match => match.prisonNumber),
+          },
+        },
+      })
       State.searchDetails.set(res, searchData)
 
       if (potentialMatches.length === 1) {

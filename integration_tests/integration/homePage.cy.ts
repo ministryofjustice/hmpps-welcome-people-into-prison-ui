@@ -32,14 +32,14 @@ context('A user can view the home page', () => {
   it('sends page view events to HMPPS Audit', () => {
     cy.verifyAuditEvents([
       {
-        what: 'VIEW_PAGE',
+        what: 'VIEW_WPIP_ATTEMPT',
         who: 'USER1',
         service: 'hmpps-welcome-people-into-prison-ui',
         subjectType: 'NOT_APPLICABLE',
         details: JSON.stringify({ pageUrl: '/' }),
       },
       {
-        what: 'VIEW_PAGE_ACCESS_ATTEMPT',
+        what: 'VIEW_WPIP_SUCCESS',
         who: 'USER1',
         service: 'hmpps-welcome-people-into-prison-ui',
         subjectType: 'NOT_APPLICABLE',

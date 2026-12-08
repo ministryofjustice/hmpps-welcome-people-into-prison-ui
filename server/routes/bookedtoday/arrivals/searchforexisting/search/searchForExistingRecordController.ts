@@ -1,6 +1,7 @@
 import type { RequestHandler, Response, Request } from 'express'
 import type { ExpectedArrivalsService } from '../../../../../services'
 import { SearchDetails, State } from '../../state'
+import { addActionAuditDetails } from '../../../../../middleware/auditAction'
 
 export default class SearchForExistingRecordController {
   public constructor(private readonly expectedArrivalsService: ExpectedArrivalsService) {}
@@ -47,6 +48,14 @@ export default class SearchForExistingRecordController {
       const { id } = req.params
       const searchData = State.searchDetails.get(req)
       const potentialMatches = await this.expectedArrivalsService.getMatchingRecords(searchData)
+      addActionAuditDetails(res, {
+        details: {
+          results: {
+            resultCount: potentialMatches.length,
+            returnedSubjectIds: potentialMatches.map(match => match.prisonNumber),
+          },
+        },
+      })
 
       if (potentialMatches.length === 1) {
         const match = potentialMatches[0]

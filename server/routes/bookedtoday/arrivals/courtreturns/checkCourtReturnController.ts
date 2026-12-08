@@ -1,5 +1,6 @@
 import { RequestHandler } from 'express'
 import type { ExpectedArrivalsService, RaiseAnalyticsEvent } from '../../../../services'
+import { addActionAuditDetails } from '../../../../middleware/auditAction'
 
 export default class CheckCourtReturnController {
   public constructor(
@@ -40,6 +41,8 @@ export default class CheckCourtReturnController {
       if (!arrivalResponse) {
         return res.redirect('/feature-not-available')
       }
+
+      addActionAuditDetails(res, { subjectType: 'PRISONER_ID', subjectId: data.prisonNumber })
 
       req.flash('prisoner', {
         firstName: data.firstName,

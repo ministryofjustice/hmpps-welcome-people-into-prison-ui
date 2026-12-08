@@ -48,6 +48,13 @@ function appWithAuditing({
   app.get('/prisoners/:id/check-transfer', (req, res) => res.render('pages/transfers/checkTransfer'))
   app.get('/prisoners/:id/summary-with-record', (req, res) => res.render('pages/bookedtoday/summaryWithRecord'))
   app.get('/recent-arrivals/:prisonNumber/summary', (req, res) => res.render('pages/recentArrivals/summary'))
+  app.get('/prisoners/:prisonNumber/check-temporary-absence', (req, res) => res.status(500).render('pages/error'))
+  app.get('/prisoners/:prisonNumber/prisoner-returned', (req, res) => res.redirect('/autherror'))
+  app.get('/prisoners/:id/review-per-details', (req, res) => res.redirect('/page-not-found'))
+  app.get('/confirm-arrival/choose-prisoner/:id', (req, res) => res.redirect('/prisoners/abc-123/record-found'))
+  app.get('/feedback', (req, res) => {
+    res.status(304).end()
+  })
 
   app.use((error: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(500).send('error')
@@ -56,11 +63,15 @@ function appWithAuditing({
   return app
 }
 
-/** audit events logged, in the order the audit service saw them */
-function loggedEvents() {
+/** audit events logged, in the order the audit service saw them, once the response has closed */
+async function loggedEvents() {
+  await new Promise(resolve => {
+    setImmediate(resolve)
+  })
   return auditService.logAuditEvent.mock.calls.map(([event]) => ({
     subject: { subjectType: event.subjectType, subjectId: event.subjectId },
     what: event.what,
+    ...(event.details?.failureReason ? { failureReason: event.details.failureReason } : {}),
   }))
 }
 
@@ -72,13 +83,19 @@ beforeEach(() => {
 })
 
 describe('auditPageView', () => {
-  it('logs a page view and an access attempt when a page renders', async () => {
+  it('logs an attempt then a success when a page renders', async () => {
     await request(appWithAuditing()).get('/prisoners/A1234BC/check-transfer').expect(200).expect(renderedHtml)
 
-    expect(loggedEvents()).toEqual([
-      { subject: forPrisoner, what: 'VIEW_PAGE' },
-      { subject: forPrisoner, what: 'VIEW_PAGE_ACCESS_ATTEMPT' },
+    expect(await loggedEvents()).toEqual([
+      { subject: forPrisoner, what: 'VIEW_WPIP_ATTEMPT' },
+      { subject: forPrisoner, what: 'VIEW_WPIP_SUCCESS' },
     ])
+  })
+
+  it('treats a page the browser already has as a success', async () => {
+    await request(appWithAuditing()).get('/feedback').expect(304)
+
+    expect((await loggedEvents()).map(event => event.what)).toEqual(['VIEW_WPIP_ATTEMPT', 'VIEW_WPIP_SUCCESS'])
   })
 
   it('passes the username, correlation id and page url to the audit service', async () => {
@@ -98,13 +115,13 @@ describe('auditPageView', () => {
   it('picks up the prisoner number on recent arrivals pages', async () => {
     await request(appWithAuditing()).get('/recent-arrivals/A1234BC/summary').expect(200)
 
-    expect(loggedEvents()[0].subject).toEqual(forPrisoner)
+    expect((await loggedEvents())[0].subject).toEqual(forPrisoner)
   })
 
   it('has no subject for pages identified by arrival id, but records the url', async () => {
     await request(appWithAuditing()).get('/prisoners/1111-2222-3333/summary-with-record').expect(200)
 
-    expect(loggedEvents()[0].subject).toEqual({ subjectType: 'NOT_APPLICABLE', subjectId: undefined })
+    expect((await loggedEvents())[0].subject).toEqual({ subjectType: 'NOT_APPLICABLE', subjectId: undefined })
     expect(auditService.logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ details: { pageUrl: '/prisoners/1111-2222-3333/summary-with-record' } }),
       expect.anything(),
@@ -114,27 +131,45 @@ describe('auditPageView', () => {
   it('has no subject for a page not about a prisoner', async () => {
     await request(appWithAuditing()).get('/').expect(200)
 
-    expect(loggedEvents()[0].subject).toEqual({ subjectType: 'NOT_APPLICABLE', subjectId: undefined })
+    expect((await loggedEvents())[0].subject).toEqual({ subjectType: 'NOT_APPLICABLE', subjectId: undefined })
   })
 
-  it('logs only an attempt when a request does not render a page', async () => {
-    await request(appWithAuditing()).get('/prisoners/A1234BC/missing').expect(404)
+  it.each([
+    ['/prisoners/A1234BC/missing', 404, 'NOT_FOUND'],
+    ['/prisoners/A1234BC/check-temporary-absence', 500, 'ERROR'],
+    ['/prisoners/A1234BC/prisoner-returned', 302, 'USER_NOT_AUTHORISED'],
+  ])('logs an attempt then a failure when %s responds %s', async (url, status, failureReason) => {
+    await request(appWithAuditing()).get(url).expect(status)
 
-    expect(loggedEvents()).toEqual([{ subject: forPrisoner, what: 'VIEW_PAGE_ACCESS_ATTEMPT' }])
+    expect(await loggedEvents()).toEqual([
+      { subject: forPrisoner, what: 'VIEW_WPIP_ATTEMPT' },
+      { subject: forPrisoner, what: 'VIEW_WPIP_FAILURE', failureReason },
+    ])
   })
 
-  it('does not audit prisoner images', async () => {
-    await request(appWithAuditing()).get('/prisoners/A1234BC/image').expect(200)
+  it('logs other redirects as a failure', async () => {
+    await request(appWithAuditing()).get('/prisoners/abc-123/review-per-details').expect(302)
 
-    expect(auditService.logAuditEvent).not.toHaveBeenCalled()
+    expect((await loggedEvents())[1]).toEqual(
+      expect.objectContaining({ what: 'VIEW_WPIP_FAILURE', failureReason: 'REDIRECTED' }),
+    )
   })
+
+  it.each(['/prisoners/A1234BC/image', '/confirm-arrival/choose-prisoner/abc-123'])(
+    'does not audit %s, which is not a page view',
+    async url => {
+      await request(appWithAuditing()).get(url)
+
+      expect(await loggedEvents()).toEqual([])
+    },
+  )
 
   it('does not audit when there is no signed-in user', async () => {
     await request(appWithAuditing({ user: null }))
       .get('/prisoners/A1234BC/check-transfer')
       .expect(200)
 
-    expect(auditService.logAuditEvent).not.toHaveBeenCalled()
+    expect(await loggedEvents()).toEqual([])
   })
 
   it('still serves the page when auditing fails', async () => {
