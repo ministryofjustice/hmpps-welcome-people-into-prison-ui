@@ -30,7 +30,6 @@ export declare global {
 
     interface Locals {
       auditEvent?: Omit<AuditEvent, 'what'>
-      auditAction?: { event: Omit<AuditEvent, 'what'> }
     }
   }
 }

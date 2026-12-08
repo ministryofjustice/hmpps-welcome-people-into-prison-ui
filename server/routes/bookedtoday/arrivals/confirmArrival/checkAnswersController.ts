@@ -3,7 +3,6 @@ import type { ImprisonmentStatusesService, ExpectedArrivalsService } from '../..
 import { State } from '../state'
 import type LockManager from '../../../../data/lockManager'
 import logger from '../../../../../logger'
-import { addActionAuditDetails } from '../../../../middleware/auditAction'
 
 export default class CheckAnswersController {
   public constructor(
@@ -45,9 +44,6 @@ export default class CheckAnswersController {
 
         return res.redirect('/feature-not-available')
       }
-
-      // new prisoners only have a prison number once confirmed
-      addActionAuditDetails(res, { subjectType: 'PRISONER_ID', subjectId: arrivalResponse.prisonNumber })
 
       req.flash('arrivalResponse', {
         firstName: arrival.firstName,
