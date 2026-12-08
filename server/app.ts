@@ -25,6 +25,7 @@ import caseloadCheckMiddleware from './middleware/caseloadCheckMiddleware'
 import { BodyScanServices } from './bodyscan/services'
 import setUpEnvironmentName from './middleware/setUpEnvironmentName'
 import refreshSystemToken from './middleware/refreshSystemToken'
+import auditPageView from './middleware/auditPageView'
 
 export default function createApp(services: Services, bodyScanServices: BodyScanServices): express.Application {
   const app = express()
@@ -42,6 +43,8 @@ export default function createApp(services: Services, bodyScanServices: BodyScan
   const nunjucksEnvironment = nunjucksSetup(app, path)
   phaseNameSetup(app, config.phaseName)
   app.use(setUpAuthentication())
+  // before authorisation, so that refused requests are still audited as access attempts
+  app.get('*', auditPageView(services.auditService))
   app.use(authorisationMiddleware())
   app.use(refreshSystemToken(services))
   app.use(setUpCsrf())
