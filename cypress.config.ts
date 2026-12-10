@@ -1,6 +1,6 @@
 import { defineConfig } from 'cypress'
 
-import { resetStubs } from './integration_tests/mockApis/wiremock'
+import { resetStubs, getSentAuditEvents } from './integration_tests/mockApis/wiremock'
 
 import components from './integration_tests/mockApis/components'
 
@@ -28,6 +28,7 @@ export default defineConfig({
     setupNodeEvents(on) {
       on('task', {
         reset: resetStubs,
+        getSentAuditEvents,
 
         getSignInUrl: auth.getSignInUrl,
         stubSignIn: role => auth.stubSignIn(role),

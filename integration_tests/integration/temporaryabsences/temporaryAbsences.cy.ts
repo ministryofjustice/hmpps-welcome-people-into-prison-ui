@@ -70,6 +70,38 @@ context('A user can view all current temporary absences', () => {
     temporaryAbsencesPage.temporaryAbsences(4).confirm().should('not.exist')
   })
 
+  it('sends a page view failure to HMPPS Audit when a user without the reception role tries to confirm a return', () => {
+    cy.task('stubSignIn')
+    cy.signIn()
+    cy.visit('/prisoners/G0013AB/check-temporary-absence', { failOnStatusCode: false })
+
+    const pageView = {
+      who: 'USER1',
+      service: 'hmpps-welcome-people-into-prison-ui',
+      subjectId: 'G0013AB',
+      subjectType: 'PRISONER_ID',
+    }
+    cy.task('getSentAuditEvents', 4)
+      .then((events: { details: string }[]) =>
+        events.filter(event => event.details.includes('check-temporary-absence')),
+      )
+      .should('deep.equal', [
+        {
+          what: 'VIEW_WPIP_ATTEMPT',
+          ...pageView,
+          details: JSON.stringify({ pageUrl: '/prisoners/G0013AB/check-temporary-absence' }),
+        },
+        {
+          what: 'VIEW_WPIP_FAILURE',
+          ...pageView,
+          details: JSON.stringify({
+            pageUrl: '/prisoners/G0013AB/check-temporary-absence',
+            failureReason: 'USER_NOT_AUTHORISED',
+          }),
+        },
+      ])
+  })
+
   it('Links shown for a reception user navigate to confirm a returning prisoner page', () => {
     cy.signIn()
     const temporaryAbsencesPage = TemporaryAbsencesPage.goTo()
