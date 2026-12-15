@@ -3,6 +3,8 @@ ARG BUILD_NUMBER
 ARG GIT_REF
 ARG GIT_BRANCH
 
+RUN npm install -g npm@12
+
 # Stage: build assets
 FROM ghcr.io/ministryofjustice/hmpps-node:24-alpine AS build
 
