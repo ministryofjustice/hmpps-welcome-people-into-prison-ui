@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken'
-import { Response } from 'superagent'
+import { Response, SuperAgentRequest } from 'superagent'
 
 import { getRequests, stubFor } from './wiremock'
 import tokenVerification from './tokenVerification'
@@ -166,11 +166,27 @@ const stubUserRoles = () =>
     },
   })
 
+/** the audit SQS queue; the client posts SendMessage to the root path */
+const stubAuditSqs = (): SuperAgentRequest =>
+  stubFor({
+    request: { method: 'POST', url: '/' },
+    response: { status: 200, headers: { 'Content-Type': 'text/xml' }, body: '{}' },
+  })
+
 export default {
+  stubAuditSqs,
   getSignInUrl,
   stubPing: (): Promise<Response> => ping(),
   stubManageUsersPing: (): Promise<Response> => manageUsersApiPing(),
-  stubSignIn: (roles: Role[]): Promise<[Response, Response, Response, Response, Response, Response]> =>
-    Promise.all([favicon(), redirect(), signOut(), manageDetails(), token(roles), tokenVerification.stubVerifyToken()]),
+  stubSignIn: (roles: Role[]): Promise<[Response, Response, Response, Response, Response, Response, Response]> =>
+    Promise.all([
+      favicon(),
+      redirect(),
+      signOut(),
+      manageDetails(),
+      token(roles),
+      tokenVerification.stubVerifyToken(),
+      stubAuditSqs(),
+    ]),
   stubUser: (): Promise<[Response, Response]> => Promise.all([stubUser(), stubUserRoles()]),
 }
