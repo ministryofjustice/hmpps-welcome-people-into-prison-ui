@@ -1,3 +1,5 @@
+import type { AuditEvent } from '@ministryofjustice/hmpps-audit-client'
+
 export default {}
 
 declare module 'express-session' {
@@ -24,6 +26,10 @@ export declare global {
       flash(): { [key: string]: unknown[] }
       flash(type: string, message: unknown): number
       flash(message: string): unknown[]
+    }
+
+    interface Locals {
+      auditEvent?: Omit<AuditEvent, 'what'>
     }
   }
 }
