@@ -4,5 +4,10 @@ declare namespace Cypress {
      * @example cy.signIn({ failOnStatusCode: boolean })
      */
     signIn(options?: { failOnStatusCode: boolean }): Chainable<AUTWindow>
+
+    /**
+     * Asserts on the audit events sent to HMPPS Audit so far
+     */
+    verifyAuditEvents(events: object[]): Chainable<unknown>
   }
 }
