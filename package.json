@@ -100,7 +100,7 @@
     ]
   },
   "dependencies": {
-    "@ministryofjustice/frontend": "^5.2.1",
+    "@ministryofjustice/frontend": "^11.1.0",
     "@ministryofjustice/hmpps-audit-client": "2.1.0",
     "@ministryofjustice/hmpps-auth-clients": "3.0.0",
     "@ministryofjustice/hmpps-connect-dps-components": "^2.2.0",
@@ -127,7 +127,7 @@
     "express-session": "^1.19.0",
     "glob": "^14.0.7",
     "googleapis": "182.0.0",
-    "govuk-frontend": "^5.14.0",
+    "govuk-frontend": "^6.6.0",
     "helmet": "^8.3.0",
     "http-errors": "^2.0.1",
     "jquery": "^3.7.1",
